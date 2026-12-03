@@ -15,12 +15,8 @@ import pandas as pd
 import streamlit as st
 
 # ==============================================================================
-# 1. 팀 표준 상수 및 정규화/분류 규칙 (shorts_recipe.py & gemini_features.py 규격)
+# 1. 팀 표준 정규화 사전 및 초기 쇼츠 학습 데이터 (데모용 건강식 4건 사전 학습)
 # ==============================================================================
-VERSION = "explicit-recipe-v1.1"
-PROMPT_VERSION = "recipe-category-total-time-v1"
-TIME_BINS = ("15분 이내", "16~30분", "31~60분", "61분 이상")
-
 DEFAULT_SCHEME = {
     "allowed_values": {
         "종류별": [
@@ -30,10 +26,6 @@ DEFAULT_SCHEME = {
         "상황별": [
             "일상", "초스피드", "손님접대", "술안주", "다이어트", "도시락",
             "영양식", "간식", "야식", "푸드스타일링", "해장", "명절", "이유식", "기타",
-        ],
-        "재료별": [
-            "소고기", "돼지고기", "닭고기", "육류", "채소류", "해물류", "달걀/유제품",
-            "가공식품류", "쌀", "밀가루", "건어물류", "버섯류", "과일류", "콩/견과류", "곡류", "기타",
         ],
         "방법별": [
             "볶음", "끓이기", "부침", "조림", "무침", "비빔", "찜",
@@ -75,254 +67,268 @@ DEFAULT_CATEGORY_RULES = {
 
 BASE_NORMALIZATION_MAP = {
     "고구마": "고구마", "군고구마": "고구마", "찐고구마": "고구마",
-    "계란": "달걀", "달걀": "달걀", "유정란": "달걀", "계란흰자": "달걀", "달걀노른자": "달걀",
-    "우유": "우유", "저지방우유": "우유", "무지방우유": "우유", "아몬드브리즈": "아몬드우유",
-    "소금": "소금", "맛소금": "소금", "천일염": "소금",
-    "양배추": "양배추", "채썬양배추": "양배추",
-    "참치액": "참치액", "참치액젓": "참치액",
-    "감자전분": "감자전분", "전분": "전분", "옥수수전분": "옥수수전분",
-    "식용유": "식용유", "올리브유": "올리브오일", "올리브오일": "올리브오일", "아보카도오일": "아보카도오일",
-    "무가당마요네즈": "마요네즈", "저당마요네즈": "마요네즈", "마요네즈": "마요네즈",
-    "저당돈까스소스": "돈가스소스", "돈가스소스": "돈가스소스", "돈까스소스": "돈가스소스",
-    "가쓰오부시": "가쓰오부시",
-    "대패삼겹살": "대패삼겹살", "삼겹살": "삼겹살",
-    "팽이버섯": "팽이버섯", "새송이버섯": "새송이버섯", "표고버섯": "표고버섯",
-    "대파": "대파", "쪽파": "쪽파", "양파": "양파",
-    "간장": "진간장", "진간장": "진간장", "양조간장": "양조간장", "국간장": "국간장",
-    "굴소스": "굴소스", "저당굴소스": "굴소스",
-    "알룰로스": "알룰로스", "액상알룰로스": "알룰로스", "스테비아": "스테비아",
-    "통깨": "통깨", "간통깨": "통깨", "참깨": "통깨", "깨": "통깨",
-    "후추": "후추", "통후추": "후추", "순후추": "후추",
-    "다진마늘": "다진마늘", "마늘": "마늘", "간마늘": "다진마늘",
-    "소고기": "소고기", "소고기국거리": "소고기", "다짐육": "소고기",
-    "토마토": "토마토", "완숙토마토": "토마토", "방울토마토": "방울토마토", "토마토홀": "토마토",
-    "당근": "당근", "브로콜리": "브로콜리", "샐러리": "샐러리", "애호박": "애호박",
-    "치킨스톡": "치킨스톡", "고형치킨스톡": "치킨스톡",
-    "버터": "버터", "무염버터": "버터",
-    "카레가루": "카레가루", "카레": "카레가루",
-    "닭가슴살": "닭가슴살", "두부": "두부", "순두부": "순두부",
-    "김치": "배추김치", "배추김치": "배추김치", "참치캔": "참치캔",
+    "계란": "달걀", "달걀": "달걀", "유정란": "달걀",
+    "우유": "우유", "저지방우유": "우유", "소금": "소금", "맛소금": "소금",
+    "양배추": "양배추", "채썬양배추": "양배추", "참치액": "참치액", "감자전분": "감자전분",
+    "식용유": "식용유", "올리브유": "올리브오일", "올리브오일": "올리브오일",
+    "무가당마요네즈": "마요네즈", "마요네즈": "마요네즈",
+    "저당돈까스소스": "돈가스소스", "돈가스소스": "돈가스소스", "가쓰오부시": "가쓰오부시",
+    "대패삼겹살": "대패삼겹살", "삼겹살": "삼겹살", "팽이버섯": "팽이버섯",
+    "대파": "대파", "양파": "양파", "간장": "진간장", "진간장": "진간장",
+    "굴소스": "굴소스", "알룰로스": "알룰로스", "액상알룰로스": "알룰로스",
+    "통깨": "통깨", "간통깨": "통깨", "후추": "후추", "다진마늘": "다진마늘",
+    "소고기": "소고기", "토마토": "토마토", "당근": "당근", "브로콜리": "브로콜리",
+    "샐러리": "샐러리", "치킨스톡": "치킨스톡", "버터": "버터", "카레가루": "카레가루",
+    "닭가슴살": "닭가슴살", "두부": "두부", "순두부": "순두부", "참치캔": "참치캔",
+    "아보카도": "아보카도", "연어": "연어", "현미밥": "현미밥", "오트밀": "오트밀",
 }
 
-INITIAL_SAVED_RECIPES = [
+# 미리 학습된 건강식 쇼츠 4건 (사용자 기본 취향 벡터)
+PRETRAINED_SHORTS_HISTORY = [
     {
         "레시피키": "youtube:3X8h2xX9Z70",
-        "영상ID": "3X8h2xX9Z70",
-        "영상제목": "초간단 고구마빵 만들기 #다이어트레시피 #고구마요리",
-        "채널명": "다이어트 한끼",
-        "소스유형": "description",
+        "영상제목": "초간단 고구마빵 만들기 #다이어트레시피",
         "종류별": "빵",
         "상황별": "다이어트",
-        "재료별": "채소류",
         "방법별": "굽기",
-        "조리시간_기준분": 10,
-        "조리시간_구간": "15분 이내",
-        "조리시간_출처": "Gemini 추정",
+        "조리시간_분": 10,
         "재료목록": ["고구마", "달걀", "우유", "소금"],
-        "원문재료": ["고구마 200g", "계란 2개", "우유 2큰술", "소금 한꼬집"],
-        "조리순서": [
-            "찐 고구마를 볼에 넣고 포크로 곱게 으깬다.",
-            "계란, 우유, 소금을 넣고 잘 섞어 반죽을 만든다.",
-            "내열용기에 담아 전자레인지에서 4분간 익혀 완성한다.",
-        ],
-        "저장일시": "2026-12-01",
     },
     {
         "레시피키": "youtube:8a9b7c6d5e4",
-        "영상ID": "8a9b7c6d5e4",
         "영상제목": "밀가루 0g 초저당 양배추 오코노미야끼",
-        "채널명": "저당키친",
-        "소스유형": "pinned_comment",
         "종류별": "메인반찬",
         "상황별": "다이어트",
-        "재료별": "채소류",
         "방법별": "부침",
-        "조리시간_기준분": 15,
-        "조리시간_구간": "15분 이내",
-        "조리시간_출처": "원문 명시",
+        "조리시간_분": 15,
         "재료목록": ["양배추", "달걀", "참치액", "감자전분", "식용유", "마요네즈", "돈가스소스", "가쓰오부시"],
-        "원문재료": ["양배추 150g", "달걀 2개", "참치액 1큰술", "감자전분 1큰술", "무가당마요네즈", "저당돈까스소스", "가쓰오부시"],
-        "조리순서": [
-            "양배추를 얇게 채 썰어 볼에 담는다.",
-            "달걀, 참치액, 감자전분을 넣고 고루 섞는다.",
-            "기름 두른 팬에 반죽을 올려 앞뒤로 노릇하게 부친다.",
-            "저당 소스와 마요네즈, 가쓰오부시를 올려 마무리한다.",
-        ],
-        "저장일시": "2026-12-02",
     },
     {
         "레시피키": "youtube:2k4m6n8p0q2",
-        "영상ID": "2k4m6n8p0q2",
         "영상제목": "10분컷 밥도둑 대패삼겹 팽이버섯 볶음",
-        "채널명": "자취요리연구소",
-        "소스유형": "description",
         "종류별": "메인반찬",
         "상황별": "초스피드",
-        "재료별": "돼지고기",
         "방법별": "볶음",
-        "조리시간_기준분": 10,
-        "조리시간_구간": "15분 이내",
-        "조리시간_출처": "원문 명시",
+        "조리시간_분": 10,
         "재료목록": ["대패삼겹살", "팽이버섯", "대파", "진간장", "굴소스", "알룰로스", "통깨", "후추", "다진마늘"],
-        "원문재료": ["대패삼겹살 200g", "팽이버섯 1봉", "대파 1/2대", "간장 1.5T", "굴소스 1T", "액상 알룰로스 1T", "다진마늘 0.5T", "간 통깨 약간"],
-        "조리순서": [
-            "팬에 대패삼겹살과 다진마늘을 넣고 노릇하게 볶는다.",
-            "고기가 익으면 팽이버섯과 송송 썬 대파를 넣는다.",
-            "간장, 굴소스, 알룰로스를 넣고 센 불에서 빠르게 볶아 통깨를 뿌린다.",
-        ],
-        "저장일시": "2026-12-02",
     },
     {
         "레시피키": "youtube:9z8y7x6w5v4",
-        "영상ID": "9z8y7x6w5v4",
-        "영상제목": "해독과 다이어트를 한 번에! 초간단 마녀스프 황금레시피",
-        "채널명": "클린이팅",
-        "소스유형": "pinned_comment",
+        "영상제목": "해독과 다이어트를 한 번에! 마녀스프 황금레시피",
         "종류별": "찌개",
         "상황별": "다이어트",
-        "재료별": "채소류",
         "방법별": "끓이기",
-        "조리시간_기준분": 35,
-        "조리시간_구간": "31~60분",
-        "조리시간_출처": "Gemini 추정",
+        "조리시간_분": 35,
         "재료목록": ["소고기", "양배추", "토마토", "당근", "브로콜리", "샐러리", "치킨스톡", "버터", "카레가루", "후추"],
-        "원문재료": ["소고기 150g", "양배추 1/4통", "완숙토마토 2개", "당근 1/2개", "브로콜리 1/2송이", "샐러리 1대", "치킨스톡 1개", "버터 10g", "카레가루 1큰술"],
-        "조리순서": [
-            "모든 채소와 소고기를 한입 크기로 깍둑썰기한다.",
-            "냄비에 버터를 녹이고 소고기와 단단한 채소부터 볶는다.",
-            "토마토와 물, 치킨스톡을 넣고 중약불에서 25분간 푹 끓인다.",
-            "카레가루와 후추를 풀어 한소끔 더 끓여낸다.",
-        ],
-        "저장일시": "2026-12-03",
     },
 ]
 
-RECOMMENDATION_POOL = [
+# 추천 레시피 데이터베이스 (TOP10 및 상세 레시피 화면용)
+RECIPE_DATABASE = [
     {
-        "id": "rec_01",
-        "title": "양배추 달걀 참치 덮밥 (고단백 저당 한그릇)",
-        "kcal": 365,
-        "protein": 28,
+        "id": "r01",
+        "name": "양배추 달걀 참치 덮밥",
+        "category": "밥/죽/떡",
+        "meal_times": ["아침", "점심", "저녁"],
         "time_min": 12,
-        "time_bin": "15분 이내",
-        "food_type": "밥/죽/떡",
+        "difficulty": "하",
         "situation": "다이어트",
         "method": "볶음",
+        "image_url": "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=600&q=80",
+        "link_url": "https://www.youtube.com/results?search_query=양배추+달걀+참치+덮밥+레시피",
         "ingredients": ["양배추", "달걀", "참치캔", "진간장", "알룰로스", "통깨", "식용유"],
-        "health_badge": "고단백 · 혈당안정",
-        "summary": "채 썬 양배추를 듬뿍 볶아 포만감을 높이고 알룰로스와 진간장으로 감칠맛을 살린 초스피드 다이어트 덮밥",
+        "ingredients_detail": ["양배추 150g", "달걀 2개", "참치캔 100g", "진간장 1큰술", "알룰로스 0.5큰술", "통깨 약간", "식용유 1작은술"],
         "steps": [
-            "양배추 150g을 얇게 채 썰고 참치캔은 기름을 뺀다.",
-            "팬에 양배추를 볶다 한쪽으로 밀고 달걀 2개를 스크램블한다.",
-            "참치와 진간장 1T, 알룰로스 0.5T를 넣고 1분간 볶아 현미밥 위에 올린다.",
+            "양배추 150g을 얇게 채 썰고 참치캔은 체에 밭쳐 기름을 뺀다.",
+            "달군 팬에 식용유를 두르고 양배추를 숨이 죽을 때까지 볶다가 한쪽으로 민다.",
+            "빈 공간에 달걀 2개를 풀어 스크램블을 만든 뒤 참치, 진간장, 알룰로스를 넣고 1분간 함께 볶는다.",
+            "현미밥 위에 볶은 재료를 듬뿍 올리고 통깨를 뿌려 완성한다.",
         ],
     },
     {
-        "id": "rec_02",
-        "title": "두부 팽이버섯 전골 (따뜻한 저칼로리 국물요리)",
-        "kcal": 310,
-        "protein": 26,
+        "id": "r02",
+        "name": "밀가루 0g 양배추 오코노미야끼",
+        "category": "메인반찬",
+        "meal_times": ["점심", "저녁", "야식"],
+        "time_min": 15,
+        "difficulty": "하",
+        "situation": "다이어트",
+        "method": "부침",
+        "image_url": "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=600&q=80",
+        "link_url": "https://www.youtube.com/shorts/8a9b7c6d5e4",
+        "ingredients": ["양배추", "달걀", "참치액", "감자전분", "식용유", "마요네즈", "돈가스소스", "가쓰오부시"],
+        "ingredients_detail": ["양배추 150g", "달걀 2개", "참치액 1큰술", "감자전분 1큰술", "무가당 마요네즈", "저당 돈가스소스", "가쓰오부시"],
+        "steps": [
+            "양배추를 가늘게 채 썰어 볼에 담는다.",
+            "달걀 2개, 참치액 1큰술, 감자전분 1큰술을 넣고 고루 섞어 반죽한다.",
+            "기름을 두른 팬에 반죽을 동그랗게 올려 중약불에서 앞뒤로 노릇하게 부친다.",
+            "접시에 담고 저당 소스와 마요네즈, 가쓰오부시를 올려 마무리한다.",
+        ],
+    },
+    {
+        "id": "r03",
+        "name": "닭가슴살 양배추 볶음면 스타일",
+        "category": "면/만두",
+        "meal_times": ["점심", "저녁"],
+        "time_min": 15,
+        "difficulty": "하",
+        "situation": "다이어트",
+        "method": "볶음",
+        "image_url": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600&q=80",
+        "link_url": "https://www.youtube.com/results?search_query=닭가슴살+양배추+볶음면+다이어트",
+        "ingredients": ["닭가슴살", "양배추", "팽이버섯", "굴소스", "진간장", "알룰로스", "다진마늘", "통깨"],
+        "ingredients_detail": ["닭가슴살 120g", "양배추 120g", "팽이버섯 1봉", "굴소스 1큰술", "진간장 1큰술", "알룰로스 0.5큰술", "다진마늘 0.5큰술"],
+        "steps": [
+            "닭가슴살은 한입 크기로 썰고 양배추와 팽이버섯은 면처럼 길쭉하게 손질한다.",
+            "팬에 다진마늘과 닭가슴살을 먼저 볶아 익힌다.",
+            "양배추와 팽이버섯을 넣고 센 불에서 빠르게 볶다가 굴소스, 진간장, 알룰로스를 넣어 간을 맞춘다.",
+            "접시에 담고 통깨를 뿌려 마무리한다.",
+        ],
+    },
+    {
+        "id": "r04",
+        "name": "두부 팽이버섯 참치액 전골",
+        "category": "찌개",
+        "meal_times": ["저녁"],
         "time_min": 18,
-        "time_bin": "16~30분",
-        "food_type": "찌개",
+        "difficulty": "하",
         "situation": "다이어트",
         "method": "끓이기",
+        "image_url": "https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600&q=80",
+        "link_url": "https://www.youtube.com/results?search_query=두부+팽이버섯+전골+레시피",
         "ingredients": ["두부", "팽이버섯", "양배추", "대파", "참치액", "다진마늘", "후추"],
-        "health_badge": "저지방 · 속편한 한끼",
-        "summary": "팽이버섯의 식감과 참치액 베이스의 깊은 감칠맛이 어우러진 저녁 식단용 전골",
+        "ingredients_detail": ["두부 1/2모", "팽이버섯 1봉", "양배추 100g", "대파 1/2대", "참치액 1.5큰술", "다진마늘 0.5큰술", "후추 약간"],
         "steps": [
-            "냄비 바닥에 양배추를 깔고 두부와 팽이버섯, 대파를 먹기 좋게 올린다.",
-            "물 400ml에 참치액 1.5T, 다진마늘 0.5T를 풀어 붓고 10분간 끓인다.",
-            "후추를 톡톡 뿌려 따뜻하게 즐긴다.",
+            "전골냄비 바닥에 한입 크기로 썬 양배추를 깐다.",
+            "두부를 도톰하게 썰어 올리고 팽이버섯과 어슷 썬 대파를 보기 좋게 담는다.",
+            "물 400ml에 참치액 1.5큰술과 다진마늘을 풀어 붓고 중불에서 10분간 끓인다.",
+            "마지막에 후추를 톡톡 뿌려 따뜻하게 먹는다.",
         ],
     },
     {
-        "id": "rec_03",
-        "title": "고구마 달걀 치즈 오븐컵 (노밀가루 브런치)",
-        "kcal": 340,
-        "protein": 21,
-        "time_min": 14,
-        "time_bin": "15분 이내",
-        "food_type": "빵",
-        "situation": "간식",
-        "method": "굽기",
-        "ingredients": ["고구마", "달걀", "우유", "소금", "후추"],
-        "health_badge": "글루텐프리 · 복합탄수화물",
-        "summary": "으깬 고구마를 컵 모양으로 빚어 달걀과 우유를 채워 익힌 든든한 아침·간식 메뉴",
-        "steps": [
-            "찐 고구마를 으깨어 오븐용기 안쪽에 컵 모양으로 펴 바른다.",
-            "가운데 달걀 1~2개와 우유 1T, 소금 약간을 넣고 노른자를 포크로 찌른다.",
-            "전자레인지 3분 또는 에어프라이어 180도에서 8분 구워 완성한다.",
-        ],
-    },
-    {
-        "id": "rec_04",
-        "title": "닭가슴살 양배추 볶음면 스타일 (면 없는 저탄수 볶음)",
-        "kcal": 380,
-        "protein": 36,
-        "time_min": 15,
-        "time_bin": "15분 이내",
-        "food_type": "메인반찬",
+        "id": "r05",
+        "name": "초간단 전자레인지 고구마빵",
+        "category": "빵",
+        "meal_times": ["아침", "간식"],
+        "time_min": 10,
+        "difficulty": "하",
         "situation": "다이어트",
-        "method": "볶음",
-        "ingredients": ["닭가슴살", "양배추", "팽이버섯", "굴소스", "진간장", "알룰로스", "다진마늘", "통깨"],
-        "health_badge": "고단백 36g · 저탄수화물",
-        "summary": "면 대신 길게 채 썬 양배추와 팽이버섯을 사용해 식감을 극대화한 특제 굴소스 볶음",
+        "method": "굽기",
+        "image_url": "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80",
+        "link_url": "https://www.youtube.com/shorts/3X8h2xX9Z70",
+        "ingredients": ["고구마", "달걀", "우유", "소금"],
+        "ingredients_detail": ["찐 고구마 200g", "달걀 2개", "우유 2큰술", "소금 한 꼬집"],
         "steps": [
-            "닭가슴살은 한입 크기로 썰고 양배추와 팽이버섯을 길쭉하게 손질한다.",
-            "다진마늘과 닭가슴살을 먼저 볶다가 양배추, 팽이버섯을 넣고 센 불에 볶는다.",
-            "굴소스 1T, 진간장 1T, 알룰로스 0.5T로 간을 맞추고 통깨를 뿌린다.",
+            "껍질 벗긴 찐 고구마를 볼에 넣고 포크로 곱게 으깬다.",
+            "달걀 2개, 우유 2큰술, 소금 한 꼬집을 넣고 덩어리 없이 잘 섞는다.",
+            "내열용기에 반죽을 담고 전자레인지에서 4분간 익혀 한 김 식힌 뒤 자른다.",
         ],
     },
     {
-        "id": "rec_05",
-        "title": "토마토 소고기 양배추 스튜 (15분 퀵 마녀스프)",
-        "kcal": 395,
-        "protein": 29,
-        "time_min": 20,
-        "time_bin": "16~30분",
-        "food_type": "국/탕",
+        "id": "r06",
+        "name": "대패삼겹 팽이버섯 간장볶음",
+        "category": "메인반찬",
+        "meal_times": ["점심", "저녁"],
+        "time_min": 10,
+        "difficulty": "하",
+        "situation": "초스피드",
+        "method": "볶음",
+        "image_url": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80",
+        "link_url": "https://www.youtube.com/shorts/2k4m6n8p0q2",
+        "ingredients": ["대패삼겹살", "팽이버섯", "대파", "진간장", "굴소스", "알룰로스", "통깨", "후추", "다진마늘"],
+        "ingredients_detail": ["대패삼겹살 200g", "팽이버섯 1봉", "대파 1/2대", "진간장 1.5큰술", "굴소스 1큰술", "알룰로스 1큰술", "다진마늘 0.5큰술"],
+        "steps": [
+            "팬에 대패삼겹살과 다진마늘을 넣고 노릇하게 볶는다.",
+            "고기가 익으면 밑동을 자른 팽이버섯과 송송 썬 대파를 넣는다.",
+            "진간장, 굴소스, 알룰로스를 넣고 센 불에서 2분간 빠르게 볶은 뒤 통깨와 후추를 뿌린다.",
+        ],
+    },
+    {
+        "id": "r07",
+        "name": "토마토 소고기 퀵 마녀스프",
+        "category": "국/탕",
+        "meal_times": ["아침", "저녁"],
+        "time_min": 25,
+        "difficulty": "중",
         "situation": "영양식",
         "method": "끓이기",
-        "ingredients": ["소고기", "토마토", "양배추", "당근", "치킨스톡", "다진마늘", "후추", "올리브오일"],
-        "health_badge": "항산화 라이코펜 · 철분 보충",
-        "summary": "기존 마녀스프를 1인분 기준 20분 이내로 압축해 바쁜 평일에도 쉽게 끓여 먹는 영양 스튜",
+        "image_url": "https://images.unsplash.com/photo-1547592180-85f173990554?w=600&q=80",
+        "link_url": "https://www.youtube.com/shorts/9z8y7x6w5v4",
+        "ingredients": ["소고기", "양배추", "토마토", "당근", "브로콜리", "샐러리", "치킨스톡", "버터", "카레가루", "후추"],
+        "ingredients_detail": ["소고기 150g", "양배추 1/4통", "토마토 2개", "당근 1/2개", "브로콜리 1/2송이", "치킨스톡 1개", "버터 10g", "카레가루 1큰술"],
         "steps": [
-            "올리브오일에 다진마늘과 소고기를 볶아 겉면을 익힌다.",
-            "잘게 썬 토마토, 양배추, 당근과 물 250ml, 치킨스톡 0.5개를 넣는다.",
-            "뚜껑을 덮고 중불에서 12분간 푹 끓인 뒤 후추로 마무리한다.",
+            "모든 채소와 소고기를 한입 크기로 작게 깍둑썰기한다.",
+            "냄비에 버터를 녹인 뒤 소고기와 당근, 양배추를 먼저 볶는다.",
+            "토마토, 브로콜리, 물 400ml, 치킨스톡을 넣고 15분간 푹 끓인다.",
+            "카레가루 1큰술과 후추를 풀어 한소끔 더 끓여 완성한다.",
         ],
     },
     {
-        "id": "rec_06",
-        "title": "양배추 감자전분 바삭전 (초저당 비건 부침개)",
-        "kcal": 290,
-        "protein": 11,
-        "time_min": 12,
-        "time_bin": "15분 이내",
-        "food_type": "메인반찬",
-        "situation": "초스피드",
-        "method": "부침",
-        "ingredients": ["양배추", "감자전분", "달걀", "참치액", "식용유", "통깨"],
-        "health_badge": "초스피드 · 300kcal 미만",
-        "summary": "밀가루 없이 감자전분과 달걀, 참치액만으로 겉바속촉 식감을 낸 초간단 양배추전",
+        "id": "r08",
+        "name": "연어 아보카도 현미 포케볼",
+        "category": "샐러드",
+        "meal_times": ["아침", "점심"],
+        "time_min": 10,
+        "difficulty": "하",
+        "situation": "다이어트",
+        "method": "비빔",
+        "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&q=80",
+        "link_url": "https://www.youtube.com/results?search_query=연어+아보카도+포케+레시피",
+        "ingredients": ["연어", "아보카도", "현미밥", "양파", "진간장", "알룰로스", "통깨"],
+        "ingredients_detail": ["생연어 120g", "아보카도 1/2개", "현미밥 150g", "양파 1/4개", "진간장 1.5큰술", "알룰로스 0.5큰술", "통깨 약간"],
         "steps": [
-            "채 썬 양배추에 감자전분 1.5T, 달걀 1개, 참치액 1T를 넣고 섞는다.",
-            "기름을 두른 팬에 얇게 펴서 앞뒤로 노릇하게 부친다.",
-            "통깨를 솔솔 뿌려 초간장 또는 저당 소스와 곁들인다.",
+            "연어와 아보카도를 한입 크기로 깍둑썰기하고 양파는 얇게 채 썰어 찬물에 담근다.",
+            "그릇에 한 김 식힌 현미밥을 담고 손질한 재료를 올린다.",
+            "진간장과 알룰로스, 통깨를 섞은 저당 소스를 곁들여 비벼 먹는다.",
+        ],
+    },
+    {
+        "id": "r09",
+        "name": "순두부 달걀 맑은 탕",
+        "category": "국/탕",
+        "meal_times": ["아침", "저녁"],
+        "time_min": 12,
+        "difficulty": "하",
+        "situation": "초스피드",
+        "method": "끓이기",
+        "image_url": "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=600&q=80",
+        "link_url": "https://www.youtube.com/results?search_query=순두부+달걀탕+초간단+레시피",
+        "ingredients": ["순두부", "달걀", "대파", "참치액", "다진마늘", "후추"],
+        "ingredients_detail": ["순두부 1봉", "달걀 2개", "대파 1/2대", "참치액 1.5큰술", "다진마늘 0.5큰술", "후추 약간"],
+        "steps": [
+            "냄비에 물 450ml와 참치액 1.5큰술, 다진마늘을 넣고 끓인다.",
+            "육수가 끓으면 순두부를 큼직하게 떼어 넣고 3분간 끓인다.",
+            "풀어둔 달걀을 빙 둘러 붓고 송송 썬 대파와 후추를 올려 마무리한다.",
+        ],
+    },
+    {
+        "id": "r10",
+        "name": "고구마 오트밀 프로틴 팬케이크",
+        "category": "디저트",
+        "meal_times": ["아침", "간식"],
+        "time_min": 15,
+        "difficulty": "중",
+        "situation": "다이어트",
+        "method": "굽기",
+        "image_url": "https://images.unsplash.com/photo-1528207776546-365bb710ee93?w=600&q=80",
+        "link_url": "https://www.youtube.com/results?search_query=고구마+오트밀+팬케이크+레시피",
+        "ingredients": ["고구마", "오트밀", "달걀", "우유", "알룰로스"],
+        "ingredients_detail": ["찐 고구마 100g", "오트밀 40g", "달걀 1개", "우유 3큰술", "알룰로스 0.5큰술"],
+        "steps": [
+            "찐 고구마, 오트밀, 달걀, 우유, 알룰로스를 믹서에 넣고 곱게 간다.",
+            "약불로 달군 팬에 반죽을 한 국자씩 떠서 기포가 올라올 때까지 굽는다.",
+            "뒤집어서 1~2분 더 노릇하게 구워 접시에 담아낸다.",
         ],
     },
 ]
 
 # ==============================================================================
-# 2. 파싱 및 정규화 엔진
+# 2. 쇼츠 URL / 댓글 파싱 및 정규화 엔진 (두 번째 배너 추가 기능)
 # ==============================================================================
 ING_HEADER_RE = re.compile(r"^(?:주\s*)?재료(?:\s*\([^)]*\))?\s*[:：]?$")
 STEP_HEADER_RE = re.compile(r"^(?:조리법|만드는\s*(?:법|방법)|순서\s*(?:법|방법|안내)|만들기)\s*[:：]?$")
 STEP_START_RE = re.compile(r"^\s*(?:\d{1,2}\s*[.)、:]|[①-⑳])\s*")
-ACTION_RE = re.compile(
-    r"썰|섞|볶|굽|구워|끓|삶|찌|무쳐|무치|버무|담아|담고|넣|올려|올리|부쳐|부치|익혀|익히|다져|다지|으깨|으깬|재워|재우|튀겨|튀기|데쳐|데치|완성|반죽"
-)
+ACTION_RE = re.compile(r"썰|섞|볶|굽|구워|끓|삶|찌|무쳐|무치|버무|담아|담고|넣|올려|올리|부쳐|부치|익혀|익히|다져|다지|으깨|으깬|완성|반죽")
 AMOUNT_RE = re.compile(
     r"(?:\(?\s*(?:약\s*)?(?:(?:\d+(?:\.\d+)?(?:/\d+)?|반|한|두|세|네|다섯|여섯)\s*(?:~\s*\d+(?:\.\d+)?)?\s*(?:kg|mg|ml|g|L|l|개|큰술|작은술|스푼|숟가락|컵|장|공기|모|알|조각|단|봉|통|팩|꼬집|T|t|숟갈)|약간|적당량|조금|소량)\s*\)?)"
 )
@@ -355,7 +361,7 @@ def video_id_from_url(url: str) -> str:
         v = parse_qs(parsed.query).get("v", [""])[0]
         if re.fullmatch(r"[A-Za-z0-9_-]{11}", v):
             return v
-    raise ValueError("유효한 YouTube Shorts/영상 URL 또는 11자리 영상 ID를 입력해 주세요.")
+    raise ValueError("유효한 YouTube Shorts URL을 입력해 주세요.")
 
 
 @lru_cache(maxsize=1)
@@ -369,74 +375,52 @@ def load_team_assets() -> dict[str, Any]:
             data = json.loads(cand.read_text(encoding="utf-8-sig"))
             for k, v in data.get("mapping", {}).items():
                 norm_map[compact(k)] = v
-            for vocab in data.get("binary_vocabulary", []):
-                norm_map.setdefault(compact(vocab), vocab)
-
     for cand in [Path("normalization_extensions.json"), Path("config/normalization_extensions.json")]:
         if cand.exists():
             data = json.loads(cand.read_text(encoding="utf-8-sig"))
             for k, v in data.get("aliases", {}).items():
                 norm_map[compact(k)] = v
-
-    for cand in [Path("team_category_scheme.json"), Path("config/team_category_scheme.json")]:
-        if cand.exists():
-            scheme = json.loads(cand.read_text(encoding="utf-8-sig"))
-
-    for cand in [Path("category_rules.json"), Path("config/category_rules.json")]:
-        if cand.exists():
-            data = json.loads(cand.read_text(encoding="utf-8-sig"))
-            rules = data.get("rules", rules)
-
     return {"norm_map": norm_map, "scheme": scheme, "rules": rules}
 
 
-def time_bin(minutes: int | float | None) -> str | None:
-    if minutes is None:
-        return None
-    if minutes <= 15:
-        return "15분 이내"
-    if minutes <= 30:
-        return "16~30분"
-    if minutes <= 60:
-        return "31~60분"
-    return "61분 이상"
+def parse_shorts_input(url_input: str, comment_input: str = "") -> dict[str, Any]:
+    assets = load_team_assets()
+    title = "직접 추가한 쇼츠 레시피"
+    video_id = f"custom_{datetime.now().strftime('%H%M%S')}"
+    link_url = url_input.strip() or "https://www.youtube.com/shorts/"
+    combined_text = comment_input.strip()
 
+    if url_input.strip():
+        video_id = video_id_from_url(url_input.strip())
+        link_url = f"https://www.youtube.com/shorts/{video_id}"
+        try:
+            from yt_dlp import YoutubeDL
 
-def parse_total_time(text: str) -> dict[str, Any]:
-    pattern = re.compile(
-        r"(?:총\s*(?:조리\s*시간|소요\s*시간|시간)?|전체\s*(?:조리\s*시간|소요\s*시간|시간)|조리\s*시간|소요\s*시간)\s*[:：은는]?\s*(약\s*)?(?:(\d+(?:\.\d+)?)\s*시간\s*)?(?:(\d+(?:\.\d+)?)\s*분)?\s*(이상|이내|이하|정도)?"
-    )
-    m = pattern.search(text)
-    if not m:
-        return {"minutes": None, "bin": None, "source": "미기재"}
-    hrs = float(m.group(2)) if m.group(2) else 0.0
-    mins = float(m.group(3)) if m.group(3) else 0.0
-    total = int(round(hrs * 60 + mins))
-    if total <= 0:
-        return {"minutes": None, "bin": None, "source": "미기재"}
-    return {"minutes": total, "bin": time_bin(total), "source": "원문 명시"}
+            ydl_opts = {
+                "skip_download": True,
+                "getcomments": True,
+                "extractor_args": {"youtube": {"max_comments": ["15"], "comment_sort": ["top"]}},
+                "quiet": True,
+                "no_warnings": True,
+                "socket_timeout": 8,
+            }
+            with YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+            title = info.get("title") or title
+            desc = info.get("description") or ""
+            comments = info.get("comments") or []
+            pinned = next((c.get("text", "") for c in comments if c.get("author_is_uploader") or c.get("is_pinned")), "")
+            combined_text = f"{desc}\n\n{pinned}\n\n{comment_input}".strip()
+        except Exception:
+            if not combined_text:
+                # 유튜브 서버 차단 환경에서도 URL 기반 기본 분석이 깨지지 않도록 안내
+                raise RuntimeError("유튜브 댓글 자동 수집이 제한되었습니다. 쇼츠 고정 댓글의 레시피 텍스트도 함께 붙여넣어 주세요!")
 
+    if not combined_text:
+        raise ValueError("쇼츠 링크 또는 댓글 레시피 텍스트를 입력해 주세요.")
 
-def classify_text(title: str, description: str, recipe_text: str, assets: dict[str, Any]) -> dict[str, str | None]:
-    combined = f"{title}\n{description}\n{recipe_text}"
-    result: dict[str, str | None] = {"종류별": None, "상황별": None, "방법별": None}
-    for field in ("종류별", "상황별", "방법별"):
-        matched = []
-        for rule in assets["rules"].get(field, []):
-            if re.search(rule["pattern"], combined):
-                if rule["value"] not in matched:
-                    matched.append(rule["value"])
-        if matched:
-            result[field] = matched[0]
-    return result
-
-
-def parse_recipe_blocks(raw_text: str, assets: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
-    text = clean_text(raw_text)
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-
-    ing_lines: list[str] = []
-    step_lines: list[str] = []
+    lines = [ln.strip() for ln in clean_text(combined_text).splitlines() if ln.strip()]
+    ing_lines, step_lines = [], []
     mode = "auto"
 
     for ln in lines:
@@ -455,7 +439,6 @@ def parse_recipe_blocks(raw_text: str, assets: dict[str, Any]) -> tuple[list[str
             continue
         if ln.startswith("#"):
             continue
-
         if mode == "ing":
             if STEP_START_RE.match(ln) and ACTION_RE.search(ln):
                 mode = "step"
@@ -470,430 +453,226 @@ def parse_recipe_blocks(raw_text: str, assets: dict[str, Any]) -> tuple[list[str
             elif AMOUNT_RE.search(ln) or "," in ln:
                 ing_lines.append(ln)
 
-    raw_ingredients: list[str] = []
-    norm_ingredients: list[str] = []
     norm_map = assets["norm_map"]
-
+    raw_ings, norm_ings = [], []
     for iln in ing_lines:
-        parts = re.split(r"[,·•/]\s*", iln)
-        for p in parts:
+        for p in re.split(r"[,·•/]\s*", iln):
             p = re.sub(r"^[-•*]\s*", "", p).strip()
             if not p or len(p) > 35:
                 continue
-            raw_ingredients.append(p)
+            raw_ings.append(p)
             name_only = AMOUNT_RE.sub("", p).strip(" ()[]·-")
             key = compact(name_only)
-            if key in norm_map:
-                std = norm_map[key]
-                if std not in norm_ingredients:
-                    norm_ingredients.append(std)
-            elif name_only:
-                matched_std = None
+            std = norm_map.get(key)
+            if not std:
                 for k_map, v_map in norm_map.items():
                     if len(k_map) >= 2 and k_map in key:
-                        matched_std = v_map
+                        std = v_map
                         break
-                std_final = matched_std or name_only
-                if std_final not in norm_ingredients:
-                    norm_ingredients.append(std_final)
-
-    step_joined = "\n".join(step_lines)
-    for k_map, v_map in norm_map.items():
-        if len(k_map) >= 2 and v_map not in norm_ingredients:
-            if re.search(rf"(?<![가-힣]){re.escape(v_map)}(?=$|[^가-힣]|은|는|이|가|을|를|과|와|에|로)", step_joined):
-                norm_ingredients.append(v_map)
+            final_ing = std or name_only
+            if final_ing and final_ing not in norm_ings:
+                norm_ings.append(final_ing)
 
     clean_steps = [re.sub(r"^\s*(?:\d{1,2}\s*[.)、:]|[①-⑳]|[-•])\s*", "", s).strip() for s in step_lines if s.strip()]
-    return raw_ingredients, norm_ingredients, clean_steps
+    est_time = max(10, min(45, len(clean_steps) * 4 + 5)) if clean_steps else 15
 
+    # 카테고리 분류
+    cat = "메인반찬"
+    for rule in assets["rules"]["종류별"]:
+        if re.search(rule["pattern"], f"{title}\n{combined_text}"):
+            cat = rule["value"]
+            break
 
-def infer_primary_ingredient_category(norm_ingredients: list[str]) -> str:
-    joined = " ".join(norm_ingredients)
-    if any(w in joined for w in ("대패삼겹살", "삼겹살", "돼지고기", "목살")):
-        return "돼지고기"
-    if any(w in joined for w in ("소고기", "차돌박이", "우둔살")):
-        return "소고기"
-    if any(w in joined for w in ("닭가슴살", "닭고기", "닭다리살")):
-        return "닭고기"
-    if any(w in joined for w in ("참치캔", "새우", "오징어", "멸치")):
-        return "해물류"
-    if any(w in joined for w in ("두부", "순두부", "콩")):
-        return "콩/견과류"
-    if any(w in joined for w in ("양배추", "고구마", "당근", "토마토", "대파", "양파", "브로콜리")):
-        return "채소류"
-    if any(w in joined for w in ("달걀", "우유", "치즈")):
-        return "달걀/유제품"
-    return "기타"
+    new_recipe = {
+        "id": f"shorts_{video_id}",
+        "name": title[:32],
+        "category": cat,
+        "meal_times": ["아침", "점심", "저녁"],
+        "time_min": est_time,
+        "difficulty": "하" if est_time <= 15 else "중",
+        "situation": "다이어트",
+        "method": "볶음",
+        "image_url": "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=600&q=80",
+        "link_url": link_url,
+        "ingredients": norm_ings if norm_ings else ["양배추", "달걀"],
+        "ingredients_detail": raw_ings if raw_ings else (norm_ings if norm_ings else ["원문 참고"]),
+        "steps": clean_steps if clean_steps else ["쇼츠 원문 및 댓글의 조리 순서를 참고해 조리합니다."],
+    }
 
-
-def enhance_with_gemini_if_available(record: dict[str, Any], assets: dict[str, Any]) -> dict[str, Any]:
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        try:
-            api_key = st.secrets.get("GEMINI_API_KEY")
-        except Exception:
-            api_key = None
-    if not api_key:
-        return record
-
-    try:
-        from google import genai
-        from google.genai import types
-
-        client = genai.Client(api_key=api_key)
-        scheme = assets["scheme"]["allowed_values"]
-        prompt = (
-            "한국어 레시피의 종류별(food_type), 상황별(situation), 방법별(method), 예상 총 조리시간(total_minutes)을 JSON으로 판별하라.\n"
-            f"허용값: 종류별={scheme['종류별']}, 상황별={scheme['상황별']}, 방법별={scheme['방법별']}\n"
-            f"제목: {record['영상제목']}\n"
-            f"재료: {', '.join(record['재료목록'])}\n"
-            f"조리순서: {' / '.join(record['조리순서'])}\n"
-            '출력 형식: {"food_type": "...", "situation": "...", "method": "...", "total_minutes": 15}'
-        )
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
-        )
-        parsed = json.loads(resp.text)
-        if parsed.get("food_type") in scheme["종류별"]:
-            record["종류별"] = parsed["food_type"]
-        if parsed.get("situation") in scheme["상황별"]:
-            record["상황별"] = parsed["situation"]
-        if parsed.get("method") in scheme["방법별"]:
-            record["방법별"] = parsed["method"]
-        if record["조리시간_기준분"] is None and isinstance(parsed.get("total_minutes"), (int, float)):
-            mins = int(round(parsed["total_minutes"]))
-            if mins > 0:
-                record["조리시간_기준분"] = mins
-                record["조리시간_구간"] = time_bin(mins)
-                record["조리시간_출처"] = "Gemini 추정"
-    except Exception:
-        pass
-    return record
-
-
-def process_shorts_url_or_text(url_input: str, text_input: str) -> dict[str, Any]:
-    assets = load_team_assets()
-    title = "사용자 입력 레시피"
-    channel = "직접 입력"
-    video_id = f"txt_{datetime.now().strftime('%H%M%S')}"
-    source_type = "provided_comment"
-    combined_source = text_input.strip()
-
-    if url_input.strip():
-        video_id = video_id_from_url(url_input.strip())
-        try:
-            from yt_dlp import YoutubeDL
-
-            ydl_opts = {
-                "skip_download": True,
-                "getcomments": True,
-                "extractor_args": {"youtube": {"max_comments": ["20"], "comment_sort": ["top"]}},
-                "quiet": True,
-                "no_warnings": True,
-                "socket_timeout": 10,
-            }
-            with YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
-            title = info.get("title") or title
-            channel = info.get("channel") or channel
-            desc = info.get("description") or ""
-            comments = info.get("comments") or []
-
-            best_comment = ""
-            for c in comments:
-                if c.get("author_is_uploader") or c.get("is_pinned"):
-                    best_comment = c.get("text") or ""
-                    source_type = "pinned_comment"
-                    break
-            if not best_comment and desc:
-                source_type = "description"
-
-            combined_source = f"{desc}\n\n{best_comment}\n\n{text_input}".strip()
-        except ImportError:
-            raise RuntimeError("URL 수집을 위해 `yt-dlp` 패키지가 필요합니다. 아래 텍스트 입력칸은 바로 분석 가능합니다.")
-        except Exception as e:
-            if not combined_source:
-                raise RuntimeError(f"유튜브 메타데이터 수집 중 오류가 발생했습니다: {e}")
-
-    if not combined_source:
-        raise ValueError("분석할 쇼츠 URL 또는 레시피/댓글 텍스트를 입력해 주세요.")
-
-    raw_ings, norm_ings, steps = parse_recipe_blocks(combined_source, assets)
-    if not norm_ings and not steps:
-        raise ValueError("텍스트에서 재료나 조리순서를 식별하지 못했습니다. 재료와 만드는 법이 포함된 내용을 입력해 주세요.")
-
-    cats = classify_text(title, "", combined_source, assets)
-    timing = parse_total_time(combined_source)
-
-    est_min = timing["minutes"]
-    est_src = timing["source"]
-    if est_min is None:
-        est_min = max(10, min(45, len(steps) * 4 + 5)) if steps else 15
-        est_src = "단계 기반 추정"
-
-    record = {
+    shorts_entry = {
         "레시피키": f"youtube:{video_id}",
-        "영상ID": video_id,
         "영상제목": title,
-        "채널명": channel,
-        "소스유형": source_type,
-        "종류별": cats["종류별"] or "메인반찬",
-        "상황별": cats["상황별"] or "일상",
-        "재료별": infer_primary_ingredient_category(norm_ings),
-        "방법별": cats["방법별"] or "볶음",
-        "조리시간_기준분": est_min,
-        "조리시간_구간": time_bin(est_min),
-        "조리시간_출처": est_src,
-        "재료목록": norm_ings if norm_ings else ["기타재료"],
-        "원문재료": raw_ings if raw_ings else norm_ings,
-        "조리순서": steps if steps else ["원문 설명란 및 고정 댓글의 조리법을 참고해 조리합니다."],
-        "저장일시": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "종류별": cat,
+        "상황별": "다이어트",
+        "방법별": "볶음",
+        "조리시간_분": est_time,
+        "재료목록": new_recipe["ingredients"],
     }
-    return enhance_with_gemini_if_available(record, assets)
+    return new_recipe, shorts_entry
 
 
 # ==============================================================================
-# 3. 취향 벡터 구축 및 맞춤 추천 스코어링 엔진
+# 3. 취향 벡터 계산 및 추천 랭킹 로직
 # ==============================================================================
-def build_user_profile(saved_recipes: list[dict[str, Any]]) -> dict[str, Any]:
-    ing_counts: dict[str, int] = {}
-    type_counts: dict[str, int] = {}
-    sit_counts: dict[str, int] = {}
-    method_counts: dict[str, int] = {}
-
-    for r in saved_recipes:
-        for ing in r.get("재료목록", []):
-            ing_counts[ing] = ing_counts.get(ing, 0) + 1
-        ft = r.get("종류별")
-        if ft:
-            type_counts[ft] = type_counts.get(ft, 0) + 1
-        st_val = r.get("상황별")
-        if st_val:
-            sit_counts[st_val] = sit_counts.get(st_val, 0) + 1
-        mt = r.get("방법별")
-        if mt:
-            method_counts[mt] = method_counts.get(mt, 0) + 1
-
-    sorted_ings = sorted(ing_counts.items(), key=lambda x: x[1], reverse=True)
-    return {
-        "ing_counts": ing_counts,
-        "top_ingredients": [k for k, _ in sorted_ings[:8]],
-        "type_counts": type_counts,
-        "sit_counts": sit_counts,
-        "method_counts": method_counts,
-        "total_saved": len(saved_recipes),
-    }
+def get_current_time_context() -> tuple[str, str]:
+    # 한국 표준시(KST, UTC+9) 기준 현재 시각
+    kst_hour = (datetime.now(timezone.utc).hour + 9) % 24
+    if 6 <= kst_hour < 11:
+        return f"{kst_hour:02d}시 (아침 활동 시간대)", "아침"
+    if 11 <= kst_hour < 15:
+        return f"{kst_hour:02d}시 (점심 활동 시간대)", "점심"
+    if 15 <= kst_hour < 18:
+        return f"{kst_hour:02d}시 (오후 간식 시간대)", "간식"
+    if 18 <= kst_hour < 22:
+        return f"{kst_hour:02d}시 (저녁 활동 시간대)", "저녁"
+    return f"{kst_hour:02d}시 (야식·가벼운 한끼 시간대)", "야식"
 
 
-def score_recommendations(
-    profile: dict[str, Any],
-    goal_filter: str,
-    max_time_filter: int,
-    pantry_items: list[str],
+def compute_preference_weights() -> dict[str, float]:
+    weights: dict[str, float] = {}
+    # 1) 사전 학습된 쇼츠 4건 + 사용자가 직접 추가한 쇼츠 반영
+    for s in st.session_state.shorts_history:
+        for ing in s.get("재료목록", []):
+            weights[ing] = weights.get(ing, 0.0) + 1.0
+    # 2) 만들어먹은 음식 / 또 만들어먹을래요 클릭 가중치 추가
+    for r_id in st.session_state.cooked_ids:
+        rec = find_recipe_by_id(r_id)
+        if rec:
+            for ing in rec["ingredients"]:
+                weights[ing] = weights.get(ing, 0.0) + 1.2
+    for r_id in st.session_state.remake_ids:
+        rec = find_recipe_by_id(r_id)
+        if rec:
+            for ing in rec["ingredients"]:
+                weights[ing] = weights.get(ing, 0.0) + 1.8
+    return weights
+
+
+def find_recipe_by_id(recipe_id: str) -> dict[str, Any] | None:
+    for r in st.session_state.all_recipes:
+        if r["id"] == recipe_id:
+            return r
+    return None
+
+
+def rank_recipes(
+    meal_filter: str = "전체",
+    category_filter: str = "전체",
+    max_time_filter: int = 60,
+    prefer_meal_tag: str | None = None,
 ) -> list[dict[str, Any]]:
-    ing_counts = profile["ing_counts"]
-    max_ing_freq = max(ing_counts.values()) if ing_counts else 1
-    pantry_set = {compact(p) for p in pantry_items if p.strip()}
-
+    weights = compute_preference_weights()
     scored = []
-    for item in RECOMMENDATION_POOL:
-        if item["time_min"] > max_time_filter:
+    for r in st.session_state.all_recipes:
+        if meal_filter != "전체" and meal_filter not in r["meal_times"]:
+            continue
+        if category_filter != "전체" and r["category"] != category_filter:
+            continue
+        if r["time_min"] > max_time_filter:
             continue
 
-        matched_prefs = [ing for ing in item["ingredients"] if ing in ing_counts]
-        pref_weight = sum(ing_counts[ing] / max_ing_freq for ing in matched_prefs)
-        ing_score = min(55.0, (pref_weight / max(1, len(item["ingredients"]) * 0.55)) * 55.0)
+        score = sum(weights.get(ing, 0.0) for ing in r["ingredients"])
+        if prefer_meal_tag and prefer_meal_tag in r["meal_times"]:
+            score += 2.5
+        scored.append((score, r))
 
-        cat_score = 0.0
-        if item["situation"] in profile["sit_counts"]:
-            cat_score += 12.0
-        if item["food_type"] in profile["type_counts"]:
-            cat_score += 7.0
-        if item["method"] in profile["method_counts"]:
-            cat_score += 6.0
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [r for _, r in scored]
 
-        bonus_score = 10.0
-        if goal_filter == "저당·다이어트" and (item["kcal"] <= 370 or item["situation"] == "다이어트"):
-            bonus_score += 10.0
-        elif goal_filter == "고단백 벌크업" and item["protein"] >= 26:
-            bonus_score += 10.0
-        elif goal_filter == "15분 초스피드" and item["time_min"] <= 15:
-            bonus_score += 10.0
-        elif goal_filter == "전체 균형식":
-            bonus_score += 8.0
 
-        matched_pantry = [ing for ing in item["ingredients"] if compact(ing) in pantry_set]
-        if matched_pantry:
-            bonus_score = min(20.0, bonus_score + len(matched_pantry) * 3.0)
+def get_similar_top3(target_recipe: dict[str, Any]) -> list[dict[str, Any]]:
+    target_ings = set(target_recipe["ingredients"])
+    sims = []
+    for r in st.session_state.all_recipes:
+        if r["id"] == target_recipe["id"]:
+            continue
+        overlap = len(target_ings & set(r["ingredients"]))
+        cat_bonus = 1.5 if r["category"] == target_recipe["category"] else 0.0
+        sims.append((overlap + cat_bonus, r))
+    sims.sort(key=lambda x: x[0], reverse=True)
+    return [r for _, r in sims[:3]]
 
-        total_score = int(min(99, round(ing_score + cat_score + bonus_score)))
 
-        reasons = []
-        if matched_prefs:
-            reasons.append(f"저장한 쇼츠 핵심 재료 **{', '.join(matched_prefs[:3])}** 반영")
-        if matched_pantry:
-            reasons.append(f"냉장고 보유 재료 **{', '.join(matched_pantry)}** 활용")
-        if item["situation"] in profile["sit_counts"]:
-            reasons.append(f"선호 테마 **#{item['situation']}** 일치")
-
-        enriched = dict(item)
-        enriched["match_score"] = total_score
-        enriched["matched_prefs"] = matched_prefs
-        enriched["reasons"] = reasons if reasons else ["균형 잡힌 영양 및 조리 시간 조건 충족"]
-        scored.append(enriched)
-
-    scored.sort(key=lambda x: x["match_score"], reverse=True)
-    return scored
+def open_recipe_detail(recipe_id: str) -> None:
+    st.session_state.selected_recipe_id = recipe_id
+    # 마이페이지 최근 열람 목록 기록 (중복 제거 후 최신순)
+    viewed = [x for x in st.session_state.recent_viewed_ids if x != recipe_id]
+    viewed.insert(0, recipe_id)
+    st.session_state.recent_viewed_ids = viewed[:10]
 
 
 # ==============================================================================
-# 4. 모바일 앱 스타일 UI 렌더링
+# 4. 스타일링 및 화면 구성 (로고 -> 로그인 -> 메인 3개 탭)
 # ==============================================================================
-def inject_mobile_css() -> None:
+def inject_app_css() -> None:
     st.markdown(
         """
         <style>
         @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
-
         html, body, [class*="css"] {
             font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #F4F5F7;
         }
         .block-container {
-            max-width: 480px !important;
-            padding-top: 1.2rem !important;
-            padding-bottom: 4rem !important;
-            background-color: #FFFFFF;
-            min-height: 100vh;
-            box-shadow: 0 0 28px rgba(15, 23, 42, 0.06);
+            max-width: 760px !important;
+            padding-top: 1.5rem !important;
+            padding-bottom: 3rem !important;
         }
-        .app-header {
-            padding: 8px 4px 14px 4px;
-            border-bottom: 1px solid #F1F3F5;
-            margin-bottom: 14px;
-        }
-        .app-subtitle {
-            font-size: 12px;
-            font-weight: 600;
-            color: #16A34A;
-            letter-spacing: -0.01em;
-            margin-bottom: 2px;
-        }
-        .app-title {
-            font-size: 24px;
-            font-weight: 800;
-            color: #111827;
-            letter-spacing: -0.03em;
-            line-height: 1.2;
-        }
-        .taste-card {
+        .logo-box {
+            text-align: center;
+            padding: 48px 20px;
             background: linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%);
             border: 1px solid #BBF7D0;
+            border-radius: 24px;
+            margin-top: 30px;
+            margin-bottom: 24px;
+        }
+        .logo-emoji { font-size: 56px; margin-bottom: 10px; }
+        .logo-title { font-size: 30px; font-weight: 800; color: #14532D; letter-spacing: -0.03em; }
+        .logo-sub { font-size: 14px; color: #166534; margin-top: 8px; }
+        .banner-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E5E7EB;
             border-radius: 16px;
-            padding: 14px 16px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        }
+        .banner-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: #111827;
+            margin-bottom: 10px;
+        }
+        .mini-menu-card {
+            background-color: #F0FDF4;
+            border: 1px solid #BBF7D0;
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            height: 100%;
+        }
+        .mini-menu-name { font-size: 14px; font-weight: 700; color: #14532D; margin-bottom: 4px; }
+        .mini-menu-time { font-size: 12px; color: #15803D; font-weight: 600; }
+        .profile-box {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #F9FAFB;
+            border: 1px solid #E5E7EB;
+            border-radius: 16px;
+            padding: 18px;
             margin-bottom: 16px;
         }
-        .taste-card-title {
-            font-size: 13px;
-            font-weight: 700;
-            color: #166534;
-            margin-bottom: 6px;
-        }
-        .chip-row {
+        .avatar-circle {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background-color: #D1D5DB;
             display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .ing-chip {
-            background-color: #FFFFFF;
-            color: #15803D;
-            border: 1px solid #86EFAC;
-            border-radius: 999px;
-            padding: 3px 10px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-        .recipe-card {
-            background-color: #FFFFFF;
-            border: 1px solid #E5E7EB;
-            border-radius: 18px;
-            padding: 16px;
-            margin-bottom: 12px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
-        }
-        .badge-row {
-            display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 8px;
-        }
-        .match-badge {
-            background-color: #16A34A;
+            justify-content: center;
+            font-size: 32px;
             color: #FFFFFF;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 3px 9px;
-            border-radius: 999px;
-        }
-        .health-tag {
-            background-color: #F3F4F6;
-            color: #374151;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 8px;
-        }
-        .rec-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #111827;
-            margin-bottom: 4px;
-            line-height: 1.35;
-        }
-        .rec-meta {
-            font-size: 12px;
-            color: #6B7280;
-            margin-bottom: 8px;
-        }
-        .rec-reason {
-            background-color: #F9FAFB;
-            border-radius: 10px;
-            padding: 8px 10px;
-            font-size: 12px;
-            color: #374151;
-            line-height: 1.45;
-        }
-        .shorts-item {
-            border: 1px solid #E5E7EB;
-            border-radius: 14px;
-            padding: 13px 14px;
-            margin-bottom: 10px;
-            background-color: #FAFAFA;
-        }
-        .shorts-title {
-            font-size: 14px;
-            font-weight: 700;
-            color: #1F2937;
-            margin-bottom: 4px;
-        }
-        .shorts-sub {
-            font-size: 11.5px;
-            color: #6B7280;
-            margin-bottom: 6px;
-        }
-        .stTabs [data-baseweb="tab-list"] {
-            gap: 6px;
-            background-color: #F3F4F6;
-            padding: 4px;
-            border-radius: 12px;
-        }
-        .stTabs [data-baseweb="tab"] {
-            border-radius: 9px;
-            font-size: 13px;
-            font-weight: 700;
-            padding: 6px 10px;
         }
         </style>
         """,
@@ -901,192 +680,370 @@ def inject_mobile_css() -> None:
     )
 
 
-def main() -> None:
-    st.set_page_config(page_title="What do you want to eat?", page_icon="🥗", layout="centered")
-    inject_mobile_css()
+def init_session_state() -> None:
+    if "page" not in st.session_state:
+        st.session_state.page = "logo"  # logo -> login -> main
+    if "user_id" not in st.session_state:
+        st.session_state.user_id = "healthy_foodie"
+    if "all_recipes" not in st.session_state:
+        st.session_state.all_recipes = list(RECIPE_DATABASE)
+    if "shorts_history" not in st.session_state:
+        st.session_state.shorts_history = list(PRETRAINED_SHORTS_HISTORY)
+    if "selected_recipe_id" not in st.session_state:
+        st.session_state.selected_recipe_id = RECIPE_DATABASE[0]["id"]
+    if "cooked_ids" not in st.session_state:
+        st.session_state.cooked_ids = ["r05"]  # 초기 샘플 1건
+    if "remake_ids" not in st.session_state:
+        st.session_state.remake_ids = ["r02"]  # 초기 샘플 1건
+    if "saved_later_ids" not in st.session_state:
+        st.session_state.saved_later_ids = ["r01", "r04"]  # 초기 샘플 2건
+    if "recent_viewed_ids" not in st.session_state:
+        st.session_state.recent_viewed_ids = ["r01", "r02"]
+    if "expand_cooked" not in st.session_state:
+        st.session_state.expand_cooked = False
+    if "expand_remake" not in st.session_state:
+        st.session_state.expand_remake = False
+    if "expand_later" not in st.session_state:
+        st.session_state.expand_later = False
 
-    if "saved_recipes" not in st.session_state:
-        st.session_state.saved_recipes = list(INITIAL_SAVED_RECIPES)
 
-    profile = build_user_profile(st.session_state.saved_recipes)
-
+# ==============================================================================
+# 화면 1: 메인 로고 화면
+# ==============================================================================
+def render_logo_screen() -> None:
     st.markdown(
         """
-        <div class="app-header">
-            <div class="app-subtitle">SHORTS TASTE → HEALTHY MEAL</div>
-            <div class="app-title">What do you want to eat?</div>
+        <div class="logo-box">
+            <div class="logo-emoji">🥗</div>
+            <div class="logo-title">What do you want to eat?</div>
+            <div class="logo-sub">취향 기반 시간대별 맞춤 레시피 추천</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
+    if st.button("시작하기 (로그인 화면으로 이동)", type="primary", use_container_width=True):
+        st.session_state.page = "login"
+        st.rerun()
 
-    top_chips = "".join(
-        f'<span class="ing-chip">#{ing} ({profile["ing_counts"][ing]})</span>'
-        for ing in profile["top_ingredients"][:6]
-    )
+
+# ==============================================================================
+# 화면 2: 로그인 화면 (아이디 + 비밀번호)
+# ==============================================================================
+def render_login_screen() -> None:
+    st.markdown("### 🔐 로그인")
+    st.caption("아이디와 비밀번호를 입력하면 미리 학습된 건강식 쇼츠 취향 프로필과 연결됩니다.")
+
+    with st.form("login_form"):
+        user_id = st.text_input("아이디", value="healthy_foodie", placeholder="아이디를 입력하세요")
+        password = st.text_input("비밀번호", value="1234", type="password", placeholder="비밀번호를 입력하세요")
+        submitted = st.form_submit_button("로그인", type="primary", use_container_width=True)
+
+        if submitted:
+            if not user_id.strip() or not password.strip():
+                st.error("아이디와 비밀번호를 모두 입력해 주세요.")
+            else:
+                st.session_state.user_id = user_id.strip()
+                st.session_state.page = "main"
+                st.rerun()
+
+    if st.button("← 로고 화면으로 돌아가기"):
+        st.session_state.page = "logo"
+        st.rerun()
+
+
+# ==============================================================================
+# 보조 컴포넌트: 클릭 가능한 TOP 표 렌더링 (TOP10 & 유사 TOP3 공용)
+# ==============================================================================
+def render_clickable_rank_table(recipes: list[dict[str, Any]], key_prefix: str) -> None:
+    if not recipes:
+        st.info("조건에 해당하는 레시피가 없습니다.")
+        return
+
+    # 표 헤더
+    h1, h2, h3, h4, h5 = st.columns([1.1, 3.2, 1.8, 1.5, 1.1])
+    h1.markdown("**순위**")
+    h2.markdown("**메뉴명**")
+    h3.markdown("**카테고리**")
+    h4.markdown("**조리시간(분)**")
+    h5.markdown("**난이도**")
+    st.divider()
+
+    for idx, r in enumerate(recipes, 1):
+        c1, c2, c3, c4, c5 = st.columns([1.1, 3.2, 1.8, 1.5, 1.1])
+        c1.markdown(f"**Top{idx}**")
+        if c2.button(r["name"], key=f"{key_prefix}_btn_{r['id']}_{idx}", use_container_width=True):
+            open_recipe_detail(r["id"])
+            st.rerun()
+        c3.write(r["category"])
+        c4.write(f"{r['time_min']}분")
+        c5.write(r["difficulty"])
+
+
+# ==============================================================================
+# 화면 3-1: 메뉴추천 탭 (5개 배너 구성)
+# ==============================================================================
+def render_menu_recommend_tab() -> None:
+    time_label, meal_tag = get_current_time_context()
+    top_prefs = sorted(compute_preference_weights().items(), key=lambda x: x[1], reverse=True)[:4]
+    pref_tags_str = ", ".join([f"#{k}" for k, _ in top_prefs])
+
+    # --------------------------------------------------------------------------
+    # 첫 번째 배너: 로그인 시각/주 활동 시간대 + 취향 기반 맞춤 추천 (메뉴 3개: 메뉴명, 조리시간)
+    # --------------------------------------------------------------------------
     st.markdown(
         f"""
-        <div class="taste-card">
-            <div class="taste-card-title">📊 내 쇼츠 취향 데이터 ({profile['total_saved']}개 레시피 학습됨)</div>
-            <div class="chip-row">{top_chips}</div>
+        <div class="banner-card">
+            <div class="banner-title">⏰ {time_label} · 취향 기반 맞춤 추천</div>
+            <div style="font-size:12px; color:#15803D; margin-bottom:10px;">
+                사전 학습된 쇼츠 취향({len(st.session_state.shorts_history)}건 반영 · 핵심 선호: {pref_tags_str})
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-
-    tab_rec, tab_add, tab_vault = st.tabs(["🥗 오늘의 맞춤 추천", "➕ 쇼츠 레시피 추가", "📂 내 쇼츠 보관함"])
-
-    with tab_rec:
-        col1, col2 = st.columns(2)
-        with col1:
-            goal_filter = st.selectbox(
-                "건강 식단 목표",
-                ["저당·다이어트", "고단백 벌크업", "15분 초스피드", "전체 균형식"],
-                index=0,
-            )
-        with col2:
-            max_time_filter = st.selectbox(
-                "최대 조리시간",
-                [15, 20, 30, 60],
-                index=2,
-                format_func=lambda x: f"{x}분 이내",
-            )
-
-        pantry_raw = st.text_input(
-            "냉장고 보유 재료 (선택 · 쉼표 구분)",
-            placeholder="예: 양배추, 달걀, 팽이버섯",
-        )
-        pantry_items = [x.strip() for x in pantry_raw.split(",") if x.strip()]
-
-        recommendations = score_recommendations(profile, goal_filter, max_time_filter, pantry_items)
-
-        if not recommendations:
-            st.info("선택한 조리시간 조건에 맞는 레시피가 없습니다. 최대 조리시간을 넓혀보세요.")
-        else:
-            for rec in recommendations:
-                reason_html = "<br>• ".join([""] + rec["reasons"])[4:]
-                st.markdown(
-                    f"""
-                    <div class="recipe-card">
-                        <div class="badge-row">
-                            <span class="match-badge">취향 일치 {rec['match_score']}%</span>
-                            <span class="health-tag">{rec['health_badge']}</span>
-                        </div>
-                        <div class="rec-title">{rec['title']}</div>
-                        <div class="rec-meta">⏱ {rec['time_min']}분 ({rec['time_bin']}) · 🔥 {rec['kcal']}kcal · 💪 단백질 {rec['protein']}g · #{rec['food_type']} #{rec['method']}</div>
-                        <div class="rec-reason">• {reason_html}</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                with st.expander(f"📋 '{rec['title']}' 재료 및 조리법 보기"):
-                    st.markdown(f"**요약:** {rec['summary']}")
-                    st.markdown(f"**표준 재료:** {', '.join(rec['ingredients'])}")
-                    st.markdown("**조리 순서:**")
-                    for idx, step in enumerate(rec["steps"], 1):
-                        st.markdown(f"{idx}. {step}")
-
-    with tab_add:
-        st.caption("유튜브 쇼츠 링크를 넣거나 고정 댓글의 레시피 텍스트를 붙여넣으면 팀 표준 사전으로 자동 정규화하여 추천에 즉시 반영합니다.")
-
-        url_input = st.text_input(
-            "YouTube Shorts URL (선택)",
-            placeholder="https://www.youtube.com/shorts/...",
-        )
-        text_input = st.text_area(
-            "댓글 / 설명란 레시피 텍스트 (URL 없이 단독 입력 가능)",
-            height=170,
-            placeholder=(
-                "예시:\n"
-                "[재료]\n"
-                "양배추 150g, 달걀 2개, 참치액 1큰술, 액상 알룰로스 1큰술, 간 통깨 약간\n"
-                "[만드는 법]\n"
-                "1. 양배추를 얇게 채 썰어 달걀, 참치액과 섞는다.\n"
-                "2. 팬에 노릇하게 부친 뒤 통깨를 뿌려 완성한다."
-            ),
-        )
-
-        if st.button("🔍 쇼츠 레시피 추출 및 내 취향에 저장", type="primary", use_container_width=True):
-            try:
-                with st.spinner("쇼츠 레시피 파싱 및 표준 재료 정규화 중..."):
-                    new_record = process_shorts_url_or_text(url_input, text_input)
-
-                existing_idx = next(
-                    (i for i, r in enumerate(st.session_state.saved_recipes) if r["레시피키"] == new_record["레시피키"]),
-                    None,
-                )
-                if existing_idx is not None:
-                    st.session_state.saved_recipes[existing_idx] = new_record
-                    st.success(f"기존 레시피 업데이트 완료: **{new_record['영상제목']}**")
-                else:
-                    st.session_state.saved_recipes.insert(0, new_record)
-                    st.success(f"새 레시피 저장 완료: **{new_record['영상제목']}**")
-
-                st.json(
-                    {
-                        "레시피키": new_record["레시피키"],
-                        "카테고리": {
-                            "종류별": new_record["종류별"],
-                            "상황별": new_record["상황별"],
-                            "재료별": new_record["재료별"],
-                            "방법별": new_record["방법별"],
-                        },
-                        "조리시간": f"{new_record['조리시간_기준분']}분 ({new_record['조리시간_구간']} · {new_record['조리시간_출처']})",
-                        "정규화_재료": new_record["재료목록"],
-                    }
-                )
-                st.info("상단 취향 지표와 '오늘의 맞춤 추천' 탭의 점수가 방금 추가한 재료 기준으로 갱신되었습니다!")
-            except Exception as exc:
-                st.error(str(exc))
-
-    with tab_vault:
-        st.caption(f"총 {len(st.session_state.saved_recipes)}건의 쇼츠 레시피가 팀 표준 스키마로 저장되어 있습니다.")
-
-        for rec in st.session_state.saved_recipes:
-            ings_str = ", ".join(rec["재료목록"])
+    time_based_top3 = rank_recipes(prefer_meal_tag=meal_tag)[:3]
+    cols = st.columns(3)
+    for col, item in zip(cols, time_based_top3):
+        with col:
             st.markdown(
                 f"""
-                <div class="shorts-item">
-                    <div class="shorts-title">{rec['영상제목']}</div>
-                    <div class="shorts-sub">📺 {rec['채널명']} · #{rec['종류별']} #{rec['상황별']} #{rec['방법별']} · ⏱ {rec['조리시간_구간']}</div>
-                    <div style="font-size:12px; color:#15803D; font-weight:600;">정규화 재료: {ings_str}</div>
+                <div class="mini-menu-card">
+                    <div class="mini-menu-name">{item['name']}</div>
+                    <div class="mini-menu-time">⏱ {item['time_min']}분</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+            if st.button("레시피 보기", key=f"banner1_{item['id']}", use_container_width=True):
+                open_recipe_detail(item["id"])
+                st.rerun()
 
-        with st.expander("📊 팀 표준 CSV 스키마 (`user_recipes` & 이진 행렬) 확인"):
-            df_recipes = pd.DataFrame(
-                [
-                    {
-                        "레시피키": r["레시피키"],
-                        "영상제목": r["영상제목"],
-                        "종류별": r["종류별"],
-                        "상황별": r["상황별"],
-                        "방법별": r["방법별"],
-                        "조리시간_구간": r["조리시간_구간"],
-                        "재료수": len(r["재료목록"]),
-                    }
-                    for r in st.session_state.saved_recipes
-                ]
-            )
-            st.dataframe(df_recipes, use_container_width=True, hide_index=True)
+    st.markdown("---")
 
-            all_ings = sorted({ing for r in st.session_state.saved_recipes for ing in r["재료목록"]})
-            bin_rows = []
-            for r in st.session_state.saved_recipes:
-                row = {"레시피키": r["레시피키"]}
-                for ing in all_ings:
-                    row[f"ing_{ing}"] = 1 if ing in r["재료목록"] else 0
-                bin_rows.append(row)
-            df_bin = pd.DataFrame(bin_rows)
-            st.download_button(
-                "⬇️ user_ingredient_binary.csv 내보내기",
-                data=df_bin.to_csv(index=False).encode("utf-8-sig"),
-                file_name="user_ingredient_binary_updated.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
+    # --------------------------------------------------------------------------
+    # 두 번째 배너: 식사시간대, 음식 카테고리, 조리시간 + 직접 쇼츠 링크 붙여넣기 기능 추가
+    # --------------------------------------------------------------------------
+    st.markdown("#### 조건 필터 & 쇼츠 링크 취향 추가")
+    f1, f2, f3 = st.columns(3)
+    with f1:
+        meal_filter = st.selectbox("식사시간대", ["전체", "아침", "점심", "저녁", "간식", "야식"])
+    with f2:
+        category_filter = st.selectbox("음식 카테고리", ["전체", "메인반찬", "밥/죽/떡", "국/탕", "찌개", "면/만두", "샐러드", "빵", "디저트"])
+    with f3:
+        max_time_filter = st.selectbox("조리시간", [60, 15, 20, 30], format_func=lambda x: "전체 (60분 이내)" if x == 60 else f"{x}분 이내")
+
+    with st.expander("먹고 싶은 음식 링크 직접 붙여넣기"):
+        shorts_url = st.text_input("YouTube Shorts 링크 붙여넣기", placeholder="https://www.youtube.com/shorts/...")
+        shorts_comment = st.text_area(
+            "고정 댓글 / 레시피 텍스트 (URL만 넣거나 댓글 내용을 함께 붙여넣으세요)",
+            height=90,
+            placeholder="예: 재료: 양배추 150g, 달걀 2개, 참치액 1T / 만드는 법: 채 썬 양배추와 달걀을 섞어 팬에 부친다.",
+        )
+        if st.button("쇼츠 레시피 분석 및 추천에 반영", type="primary"):
+            try:
+                new_rec, new_short = parse_shorts_input(shorts_url, shorts_comment)
+                st.session_state.shorts_history.append(new_short)
+                st.session_state.all_recipes.insert(0, new_rec)
+                st.session_state.saved_later_ids.insert(0, new_rec["id"])
+                open_recipe_detail(new_rec["id"])
+                st.success(f"'{new_rec['name']}' 분석 완료! 상단 취향 추천과 TOP10 목록에 즉시 반영되었습니다.")
+                st.rerun()
+            except Exception as e:
+                st.error(str(e))
+
+    st.markdown("---")
+
+    # --------------------------------------------------------------------------
+    # 세 번째 배너: 추천 레시피 TOP10 표 (Top1, Top2... + 메뉴명 클릭 시 레시피 화면 전환)
+    # --------------------------------------------------------------------------
+    st.markdown("#### 추천 레시피 TOP10")
+    top10_recipes = rank_recipes(meal_filter=meal_filter, category_filter=category_filter, max_time_filter=max_time_filter)[:10]
+    render_clickable_rank_table(top10_recipes, key_prefix="top10")
+
+    st.markdown("---")
+
+    # --------------------------------------------------------------------------
+    # 네 번째 배너: 메뉴명, 재료, 레시피 + 메뉴 사진(누르면 레시피 링크 연결) + 액션 버튼 3종
+    # --------------------------------------------------------------------------
+    st.markdown("#### 선택된 레시피 상세 보기")
+    current_recipe = find_recipe_by_id(st.session_state.selected_recipe_id) or st.session_state.all_recipes[0]
+
+    left_col, right_col = st.columns([1.35, 1])
+    with left_col:
+        st.markdown(f"### {current_recipe['name']}")
+        st.caption(f"카테고리: {current_recipe['category']} · 조리시간: {current_recipe['time_min']}분 · 난이도: {current_recipe['difficulty']}")
+        st.markdown("**[필요한 재료]**")
+        st.write(", ".join(current_recipe["ingredients_detail"]))
+        st.markdown("**[조리 순서]**")
+        for idx, step in enumerate(current_recipe["steps"], 1):
+            st.markdown(f"{idx}. {step}")
+
+    with right_col:
+        # 사진 클릭 시 해당 레시피 링크로 새 창 연결 (HTML 앵커 태그)
+        st.markdown(
+            f"""
+            <a href="{current_recipe['link_url']}" target="_blank" title="클릭하면 원본 레시피 링크로 이동합니다">
+                <img src="{current_recipe['image_url']}" style="width:100%; border-radius:14px; border:1px solid #E5E7EB; object-fit:cover;" />
+            </a>
+            <div style="text-align:center; font-size:12px; color:#2563EB; margin-top:6px;">
+                사진을 누르면 원본 레시피 링크로 연결됩니다
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    # 버튼 행: 만들어먹었어요 / 또 만들어먹을래요 / 나중에 만들어먹을래요 / 이전 레시피로 돌아가기
+    b1, b2, b3, b4 = st.columns(4)
+    with b1:
+        if st.button("만들어먹었어요", key="btn_cooked", use_container_width=True):
+            if current_recipe["id"] not in st.session_state.cooked_ids:
+                st.session_state.cooked_ids.insert(0, current_recipe["id"])
+            st.toast("'만들어먹었어요'에 저장되었습니다!")
+    with b2:
+        if st.button("또 만들어먹을래요", key="btn_remake", use_container_width=True):
+            if current_recipe["id"] not in st.session_state.cooked_ids:
+                st.session_state.cooked_ids.insert(0, current_recipe["id"])
+            if current_recipe["id"] not in st.session_state.remake_ids:
+                st.session_state.remake_ids.insert(0, current_recipe["id"])
+            st.toast("'만들어먹었어요' 및 '또 만들어먹을래요'에 저장되었습니다!")
+    with b3:
+        if st.button("나중에 만들어먹기", key="btn_later", use_container_width=True):
+            if current_recipe["id"] not in st.session_state.saved_later_ids:
+                st.session_state.saved_later_ids.insert(0, current_recipe["id"])
+            st.toast("'나중에 만들어먹을래요'에 저장되었습니다!")
+    with b4:
+        if st.button("이전 레시피로 돌아가기", key="btn_prev", use_container_width=True):
+            if len(st.session_state.recent_viewed_ids) >= 2:
+                prev_id = st.session_state.recent_viewed_ids[1]
+                st.session_state.selected_recipe_id = prev_id
+                st.rerun()
+            else:
+                st.toast("이전 열람 레시피가 없습니다.")
+
+    st.markdown("---")
+
+    # --------------------------------------------------------------------------
+    # 다섯 번째 배너: 유사 추천 메뉴 Top3 표 (세 번째 배너와 같은 형식)
+    # --------------------------------------------------------------------------
+    st.markdown("#### 유사 추천 메뉴 Top3")
+    similar_top3 = get_similar_top3(current_recipe)
+    render_clickable_rank_table(similar_top3, key_prefix="sim3")
+
+
+# ==============================================================================
+# 화면 3-2: 취향저장소 탭 (3개 배너 + 표 형식 + 메뉴명 클릭 시 레시피 이동 + 더보기 버튼)
+# ==============================================================================
+def render_vault_section(title: str, id_list: list[str], expand_key: str, prefix: str) -> None:
+    st.markdown(f"#### {title} ({len(id_list)}건)")
+    recipes = [find_recipe_by_id(rid) for rid in id_list]
+    recipes = [r for r in recipes if r is not None]
+
+    if not recipes:
+        st.caption("아직 저장된 음식이 없습니다. 메뉴추천 탭에서 버튼을 눌러 저장해 보세요.")
+        return
+
+    is_expanded = st.session_state[expand_key]
+    visible_recipes = recipes if is_expanded else recipes[:2]  # 기본은 최근 2건까지만 미리보기
+
+    h1, h2, h3, h4 = st.columns([3.5, 2.0, 1.5, 1.2])
+    h1.markdown("**메뉴명**")
+    h2.markdown("**카테고리**")
+    h3.markdown("**조리시간**")
+    h4.markdown("**난이도**")
+
+    for idx, r in enumerate(visible_recipes):
+        c1, c2, c3, c4 = st.columns([3.5, 2.0, 1.5, 1.2])
+        if c1.button(r["name"], key=f"vault_{prefix}_{r['id']}_{idx}", use_container_width=True):
+            open_recipe_detail(r["id"])
+            st.session_state.vault_jump_notice = f"'{r['name']}' 레시피를 불러왔습니다. 상단 **메뉴추천** 탭을 누르면 바로 상세 화면이 보입니다."
+            st.rerun()
+        c2.write(r["category"])
+        c3.write(f"{r['time_min']}분")
+        c4.write(r["difficulty"])
+
+    if len(recipes) > 2:
+        btn_label = "접기 ▲" if is_expanded else f"더보기 ({len(recipes)}건 전체 보기) ▼"
+        if st.button(btn_label, key=f"more_{prefix}"):
+            st.session_state[expand_key] = not is_expanded
+            st.rerun()
+
+
+def render_taste_vault_tab() -> None:
+    if st.session_state.get("vault_jump_notice"):
+        st.info(st.session_state.vault_jump_notice)
+        st.session_state.vault_jump_notice = None
+
+    # 첫 번째 배너: 만들어먹었어요 버튼 누른 음식
+    render_vault_section("만들어먹었어요", st.session_state.cooked_ids, "expand_cooked", "cooked")
+    st.markdown("---")
+
+    # 두 번째 배너: 또 만들어먹을래요 버튼 누른 음식
+    render_vault_section("또 만들어먹을래요", st.session_state.remake_ids, "expand_remake", "remake")
+    st.markdown("---")
+
+    # 세 번째 배너: 나중에 만들어먹을래요 음식
+    render_vault_section("나중에 만들어먹을래요", st.session_state.saved_later_ids, "expand_later", "later")
+
+
+# ==============================================================================
+# 화면 3-3: 마이페이지 탭 (프로필 + 환경설정 + 최근 열람한 음식 목록)
+# ==============================================================================
+def render_mypage_tab() -> None:
+    st.markdown(
+        f"""
+        <div class="profile-box">
+            <div class="avatar-circle">👤</div>
+            <div>
+                <div style="font-size:18px; font-weight:800; color:#111827;">{st.session_state.user_id}</div>
+                <div style="font-size:13px; color:#6B7280; margin-top:2px;">건강식 쇼츠 취향 학습 프로필 활성화됨</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("#### 환경설정")
+    st.toggle("식사 시간대 자동 맞춤 알림", value=True)
+    st.toggle("쇼츠 저장 시 자동 재료 정규화 적용", value=True)
+
+    st.markdown("---")
+    st.markdown("#### 최근 열람한 음식 목록")
+    recent_recipes = [find_recipe_by_id(rid) for rid in st.session_state.recent_viewed_ids]
+    recent_recipes = [r for r in recent_recipes if r is not None]
+
+    if not recent_recipes:
+        st.caption("최근 열람한 기록이 없습니다.")
+    else:
+        for r in recent_recipes:
+            st.markdown(f"- **{r['name']}** ({r['category']} · {r['time_min']}분 · 난이도 {r['difficulty']})")
+
+    st.markdown("---")
+    if st.button("로그아웃"):
+        st.session_state.page = "login"
+        st.rerun()
+
+
+# ==============================================================================
+# 메인 엔트리포인트
+# ==============================================================================
+def main() -> None:
+    st.set_page_config(page_title="What do you want to eat?", page_icon="🥗", layout="centered")
+    inject_app_css()
+    init_session_state()
+
+    if st.session_state.page == "logo":
+        render_logo_screen()
+    elif st.session_state.page == "login":
+        render_login_screen()
+    else:
+        st.markdown("### What do you want to eat?")
+        tab1, tab2, tab3 = st.tabs(["메뉴추천", "취향저장소", "마이페이지"])
+        with tab1:
+            render_menu_recommend_tab()
+        with tab2:
+            render_taste_vault_tab()
+        with tab3:
+            render_mypage_tab()
 
 
 if __name__ == "__main__":
